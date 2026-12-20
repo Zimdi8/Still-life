@@ -1,69 +1,74 @@
 name: Build Still Life APK
 
 on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'game.zip'
-      - '.github/workflows/**'
+workflow_dispatch:
+push:
+paths:
+- '.zip'
+- '.github/workflows/'
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+  - name: Setup Node
+    uses: actions/setup-node@v4
+    with:
+      node-version: '20'
 
-      - name: Extract game
-        run: |
-          mkdir www
-          unzip -q game.zip -d www
-          find www -name index.html
+  - name: Find and extract game
+    run: |
+      mkdir -p www
+      ZIP=$(find .github/workflows -type f -iname "*.zip" | head -n 1)
+      if [ -z "$ZIP" ]; then
+        echo "No se encontró ningún ZIP"
+        exit 1
+      fi
+      echo "Archivo encontrado: $ZIP"
+      unzip -q "$ZIP" -d www
 
-      - name: Locate game files
-        run: |
-          if [ ! -f www/index.html ]; then
-            HTML=$(find www -name index.html | head -n 1)
-            if [ -z "$HTML" ]; then
-              echo "No se encontró index.html"
-              exit 1
-            fi
-            DIR=$(dirname "$HTML")
-            cp -a "$DIR"/. www/
-          fi
+  - name: Locate game files
+    run: |
+      HTML=$(find www -name index.html | head -n 1)
+      if [ -z "$HTML" ]; then
+        echo "No se encontró index.html"
+        exit 1
+      fi
+      DIR=$(dirname "$HTML")
+      if [ "$DIR" != "www" ]; then
+        cp -a "$DIR"/. www/
+      fi
 
-      - name: Create Capacitor project
-        run: |
-          npm init -y
-          npm install @capacitor/core@6 @capacitor/android@6
-          npm install -D @capacitor/cli@6
+  - name: Create Capacitor project
+    run: |
+      npm init -y
+      npm install @capacitor/core@6 @capacitor/android@6
+      npm install -D @capacitor/cli@6
 
-      - name: Configure Capacitor
-        run: |
-          echo '{"appId":"com.stilllife.game","appName":"Still Life","webDir":"www"}' > capacitor.config.json
-          npx cap add android
-          npx cap sync android
+  - name: Configure Capacitor
+    run: |
+      echo '{"appId":"com.stilllife.game","appName":"Still Life","webDir":"www"}' > capacitor.config.json
+      npx cap add android
+      npx cap sync android
 
-      - name: Build APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+  - name: Build APK
+    run: |
+      cd android
+      chmod +x gradlew
+      ./gradlew assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Still-Life-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: Still-Life-APK
+      path: android/app/build/outputs/apk/debug/app-debug.apk
