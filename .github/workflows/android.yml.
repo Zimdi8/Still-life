@@ -1,0 +1,57 @@
+name: Build Android APK
+
+on:
+  push:
+    paths:
+      - 'game.zip'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Prepare Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Extract game
+        run: |
+          mkdir www
+          unzip -q game.zip -d www
+          test -f www/index.html
+
+      - name: Install Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/android@6
+          npm install --save-dev @capacitor/cli@6
+
+      - name: Configure Android
+        run: |
+          echo '{"appId":"com.stilllife.game","appName":"Still Life","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Still-Life-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
